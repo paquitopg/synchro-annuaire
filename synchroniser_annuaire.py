@@ -109,7 +109,13 @@ def parse(text):
         sys.exit(f"CSV illisible ({error}) : annuaire inchangé.")
     if list(annuaire.columns) != COLUMNS:
         sys.exit(f"Colonnes inattendues {list(annuaire.columns)[:5]} au lieu de {COLUMNS} : annuaire inchangé.")
-    annuaire["mail"] = annuaire["mail"].str.strip().str.lower()
+    # Plusieurs adresses dans une cellule, parfois collées sans séparateur (« …gouv.frprenom.nom@… ») :
+    # on coupe après le premier « .fr » suivi d'une autre adresse, puis une ligne par adresse.
+    # shortcut: domaines en .fr uniquement, à étendre si d'autres TLD apparaissent.
+    annuaire["mail"] = (annuaire["mail"].str.strip().str.lower()
+                        .str.replace(r"(@[^@\s]+?\.fr)(?=[^@\s]+@)", r"\1;", regex=True)
+                        .str.split(r"[;,\s]+"))
+    annuaire = annuaire.explode("mail")  # garde l'index d'origine : les numéros de ligne restent justes
     annuaire["affectation"] = annuaire["affectation"].str.strip().str.upper()
 
     invalid = ~annuaire["mail"].str.fullmatch(r"[^@\s]+@[^@\s]+") | (annuaire["affectation"] == "")
